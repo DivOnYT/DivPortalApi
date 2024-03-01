@@ -1,0 +1,122 @@
+from flask import Flask, request, jsonify, session
+from flask_restful import Resource, Api
+from werkzeug.local import Local
+from flask_cors import CORS
+from decouple import config
+from flask_wtf.csrf import CSRFProtect, generate_csrf, validate_csrf
+import sqlite3, datetime, hashlib, wraps, jwt
+
+app = Flask(__name__)
+app.config['SECRET_KEY'] = config('SECRET_KEY', default='0dc005d0b80a4522a1d2ae5747ed91ee')
+database_uri = config('DATABASE_URI', default='db_DivPortal.db')
+
+csrf = CSRFProtect(app)
+csrf.init_app(app)
+
+api = Api(app, decorators=[csrf.exempt])
+CORS(app)
+
+# Dossier de stockage des fichiers téléchargés
+UPLOAD_FOLDER = './uploads'
+app.config['PROPAGATE_EXCEPTIONS'] = True
+
+db = Local()
+
+
+@app.after_request
+def add_security_headers(response):
+    # Adjust the following line based on your needs
+    response.headers['Content-Security-Policy'] = "default-src 'self' http://192.168.178.88:5000"
+    return response
+
+
+def token_required(func):
+    @wraps(func)
+    def decorated(*args, **kwargs):
+        token = request.args.get('token')
+        if not token:
+            return jsonify({'Alert!': "Token is missing !"})
+        try:
+            payload = jwt.decode(token, app.config['SECRET_KEY'])
+        except:
+            return jsonify({"Alert!": 'Invalid Token'})
+
+    return decorated
+
+def get_db():
+    if not hasattr(db, 'sqlite_db'):
+        db.sqlite_db = sqlite3.connect(database_uri)
+    return db.sqlite_db
+
+
+def close_db(e=None):
+    db = getattr(g, 'sqlite_db', None)
+    if db is not None:
+        db.close()
+
+
+class LoginResource(Resource):
+    @csrf.exempt
+    def post(self):
+        print("ici")
+        data = request.get_json()
+
+        if data['email'] != '' and data['password'] != '':
+            db = get_db()
+            cursor = db.cursor()
+
+            # Use parameterized query to prevent SQL injection
+            request_query = 'SELECT Email, Password FROM Users WHERE Email = ?'
+            cursor.execute(request_query, (data['email'],))
+
+            user = cursor.fetchone()
+
+            if user:
+                hashed_password = hashlib.sha256(data['password'].encode()).hexdigest()
+
+                if hashed_password == user[1]:
+                    request_query_2 = 'SELECT Nom FROM Users WHERE Email = ? AND Password = ?'
+                    cursor.execute(request_query_2, (data['email'], hashed_password))
+
+                    nom = cursor.fetchone()
+
+                    session['logged_in'] = True
+
+                    # Validate CSRF token
+                    client_csrf_token = session['csrf_token'] = generate_csrf()
+
+                    # Validate CSRF token (using Flask's built-in support)
+                    if 'csrf_token' not in session or client_csrf_token != session['csrf_token']:
+                        return {
+                            "message": "CSRF token validation failed"
+                        }, 400
+
+                    token = jwt.encode({
+                        'user': nom[0],
+                        'expiration': str(datetime.datetime.utcnow() + datetime.timedelta(seconds=120))
+                    }, app.config['SECRET_KEY'])
+
+                    return jsonify({
+                        "message": "Login successful",
+                        "token": token,
+                        'X-CSRFToken': client_csrf_token,
+                    })
+
+                else:
+                    return {
+                        "message": "Incorrect password"
+                    }, 401
+            else:
+                return {
+                    "message": "User not found"
+                }, 404
+
+        return {
+            "message": "Invalid data"
+        }, 400
+
+
+api.add_resource(LoginResource, '/login')
+
+if __name__ == '__main__':
+    app.run(debug=True)

@@ -1,0 +1,22 @@
+import sqlite3, hashlib
+
+# Connexion à la base de données SQLite
+db = sqlite3.connect('db_DivPortal.db')
+
+# Création d'un curseur pour exécuter des requêtes SQL
+cursor = db.cursor()
+
+# Insertion d'un utilisateur
+insert_user_data = '''
+INSERT INTO Users (Nom, Email, Password) VALUES (?, ?, ?)
+'''
+password = hashlib.sha256("password".encode()).hexdigest()
+user_data = ('Côme', 'Test', password)
+cursor.execute(insert_user_data, user_data)
+
+# Commit des changements dans la base de données
+db.commit()
+
+# Fermeture du curseur et de la connexion à la base de données
+cursor.close()
+db.close()
