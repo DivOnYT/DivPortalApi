@@ -99,7 +99,7 @@ class LoginResource(Resource):
                     return jsonify({
                         "message": "Login successful",
                         "token": token,
-                        'X-CSRFToken': client_csrf_token,
+                        'CSRFToken': client_csrf_token,
                     })
 
                 else:
