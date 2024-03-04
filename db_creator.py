@@ -10,7 +10,7 @@ cursor = db.cursor()
 create_users_table_query = '''
 CREATE TABLE IF NOT EXISTS Users (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
-    Nom VARCHAR(50),
+    Username VARCHAR(50),
     Email VARCHAR(50),
     Password VARCHAR(256)
 );

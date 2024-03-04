@@ -8,10 +8,10 @@ cursor = db.cursor()
 
 # Insertion d'un utilisateur
 insert_user_data = '''
-INSERT INTO Users (Nom, Email, Password) VALUES (?, ?, ?)
+INSERT INTO Users (Username, Email, Password) VALUES (?, ?, ?)
 '''
 password = hashlib.sha256("password".encode()).hexdigest()
-user_data = ('Côme', 'Test', password)
+user_data = ('Côme', 'comedhe83@gmail.com', password)
 cursor.execute(insert_user_data, user_data)
 
 # Commit des changements dans la base de données

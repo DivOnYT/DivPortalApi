@@ -54,11 +54,85 @@ def close_db(e=None):
     if db is not None:
         db.close()
 
+class RegisterResource(Resource):
+    @csrf.exempt
+    def put(self):
+        data = request.get_json()
+
+        if data['email'] != '' and data['password'] != '' and data['username']:
+            db = get_db()
+            cursor = db.cursor()
+
+            # Use parameterized query to prevent SQL injection
+            request_query = 'SELECT Email FROM Users WHERE Email = ?'
+            cursor.execute(request_query, (data['email'],))
+
+            email = cursor.fetchone()
+
+            print(email)
+
+            if not email:
+                request_query1 = 'SELECT Username FROM Users WHERE Username = ?'
+                cursor.execute(request_query1, (data['username'],))
+
+                username = cursor.fetchone()
+                print(username)
+
+                if not username:
+
+                    request_query2 = 'INSERT INTO Users (Username, Email, Password) VALUES (?, ?, ?)'
+
+                    #try:
+                    hashed_password = hashlib.sha256(data['password'].encode()).hexdigest()
+                    user_data = (data['username'], data['email'], hashed_password)
+
+                    cursor.execute(request_query2, user_data)
+                    db.commit()
+                    cursor.close()
+                    db.close()
+
+                    session['logged_in'] = True
+
+                        # Validate CSRF token
+                    client_csrf_token = session['csrf_token'] = generate_csrf()
+
+                        # Validate CSRF token (using Flask's built-in support)
+                    if 'csrf_token' not in session or client_csrf_token != session['csrf_token']:
+                        return {
+                                "message": "CSRF token validation failed"
+                            }, 400
+
+                    token = jwt.encode({
+                            'user': username,
+                            'expiration': str(datetime.datetime.utcnow() + datetime.timedelta(seconds=120))
+                        }, app.config['SECRET_KEY'])
+
+                    return jsonify({
+                            "message": "Account created Successfully",
+                            "token": token,
+                            'CSRFToken': client_csrf_token,
+                        })
+                    """except:
+                        return {
+                            "message": "Error In The Account Creation"
+                        }, 400"""
+
+                else:
+                    return {
+                        "message": "Username already linked to an account"
+                    }, 404
+            else:
+                return {
+                    "message": "Email already linked to an account"
+                }, 404
+
+        return {
+            "message": "Invalid data"
+        }, 400
 
 class LoginResource(Resource):
     @csrf.exempt
     def post(self):
-        print("ici")
         data = request.get_json()
 
         if data['email'] != '' and data['password'] != '':
@@ -75,7 +149,7 @@ class LoginResource(Resource):
                 hashed_password = hashlib.sha256(data['password'].encode()).hexdigest()
 
                 if hashed_password == user[1]:
-                    request_query_2 = 'SELECT Nom FROM Users WHERE Email = ? AND Password = ?'
+                    request_query_2 = 'SELECT Username FROM Users WHERE Email = ? AND Password = ?'
                     cursor.execute(request_query_2, (data['email'], hashed_password))
 
                     nom = cursor.fetchone()
@@ -117,6 +191,7 @@ class LoginResource(Resource):
 
 
 api.add_resource(LoginResource, '/login')
+api.add_resource(RegisterResource, '/register')
 
 if __name__ == '__main__':
     app.run(debug=True)
