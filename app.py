@@ -26,7 +26,7 @@ db = Local()
 @app.after_request
 def add_security_headers(response):
     # Adjust the following line based on your needs
-    response.headers['Content-Security-Policy'] = "default-src 'self' http://192.168.178.88:5000"
+    response.headers['Content-Security-Policy'] = "default-src 'self' http://192.168.179.5:5000"
     return response
 
 
