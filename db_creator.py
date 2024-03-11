@@ -23,6 +23,37 @@ CREATE TABLE IF NOT EXISTS Users (
 cursor.execute(create_users_table_query)
 db.commit()
 
+create_downloadable_soft_table_query = '''
+CREATE TABLE IF NOT EXISTS DownloadedSoftwares (
+    IdDownloadedSoftware INTEGER PRIMARY KEY AUTOINCREMENT,
+    IdDownloaded INTEGER REFERENCES Software(IdSoftware),
+    IdUser INTEGER REFERENCES Users(UserId),
+    Rating FLOAT,
+    Comment TEXT NULL
+);
+'''
+
+cursor.execute(create_downloadable_soft_table_query)
+db.commit()
+
+create_software_table_query = '''
+CREATE TABLE IF NOT EXISTS Software (
+    IdSoftware INTEGER PRIMARY KEY AUTOINCREMENT,
+    SoftwarePath TEXT,
+    ImagesPath TEXT,
+    Rating FLOAT,
+    Logo TEXT,
+    Name VARCHAR(50),
+    Version VARCHAR(20),
+    Description TEXT(2500),
+    Price FLOAT,
+    IdUser INTEGER REFERENCES Users(UserId)
+);
+'''
+
+cursor.execute(create_software_table_query)
+db.commit()
+
 # Fermeture du curseur et de la connexion à la base de données
 cursor.close()
 db.close()
