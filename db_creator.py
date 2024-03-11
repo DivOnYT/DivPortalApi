@@ -9,10 +9,13 @@ cursor = db.cursor()
 # Création de la table Users
 create_users_table_query = '''
 CREATE TABLE IF NOT EXISTS Users (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    UserId INTEGER PRIMARY KEY AUTOINCREMENT,
     Username VARCHAR(50),
     Email VARCHAR(50),
-    Password VARCHAR(256)
+    Password VARCHAR(256),
+    DateCreation DATETIME,
+    LastConnexion DATETIME,
+    LastIp VARCHAR(50)
 );
 '''
 #DateInscription DATETIME

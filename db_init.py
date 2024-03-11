@@ -1,4 +1,4 @@
-import sqlite3, hashlib
+import sqlite3, hashlib, datetime
 
 # Connexion à la base de données SQLite
 db = sqlite3.connect('db_DivPortal.db')
@@ -8,10 +8,11 @@ cursor = db.cursor()
 
 # Insertion d'un utilisateur
 insert_user_data = '''
-INSERT INTO Users (Username, Email, Password) VALUES (?, ?, ?)
+INSERT INTO Users (Username, Email, Password, DateCreation, LastConnexion, LastIp) VALUES (?, ?, ?, ?, ?)
 '''
 password = hashlib.sha256("password".encode()).hexdigest()
-user_data = ('Côme', 'comedhe83@gmail.com', password)
+user_data = ('Côme', 'comedhe83@gmail.com', password, datetime.datetime.utcnow(), datetime.datetime.utcnow())
+print(datetime.datetime.utcnow())
 cursor.execute(insert_user_data, user_data)
 
 # Commit des changements dans la base de données

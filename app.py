@@ -14,7 +14,7 @@ csrf = CSRFProtect(app)
 csrf.init_app(app)
 
 api = Api(app, decorators=[csrf.exempt])
-CORS(app)
+CORS(app, resources={r"/*": {"origins": "http://localhost:3000"}})
 
 # Dossier de stockage des fichiers téléchargés
 UPLOAD_FOLDER = './uploads'
@@ -80,11 +80,11 @@ class RegisterResource(Resource):
 
                 if not username:
 
-                    request_query2 = 'INSERT INTO Users (Username, Email, Password) VALUES (?, ?, ?)'
+                    request_query2 = 'INSERT INTO Users (Username, Email, Password, DateCreation, LastConnexion, LastIp) VALUES (?, ?, ?, ?, ?, ?)'
 
                     #try:
                     hashed_password = hashlib.sha256(data['password'].encode()).hexdigest()
-                    user_data = (data['username'], data['email'], hashed_password)
+                    user_data = (data['username'], data['email'], hashed_password, datetime.datetime.utcnow(), datetime.datetime.utcnow(), request.remote_addr)
 
                     cursor.execute(request_query2, user_data)
                     db.commit()
@@ -149,32 +149,43 @@ class LoginResource(Resource):
                 hashed_password = hashlib.sha256(data['password'].encode()).hexdigest()
 
                 if hashed_password == user[1]:
-                    request_query_2 = 'SELECT Username FROM Users WHERE Email = ? AND Password = ?'
+                    request_query_2 = 'SELECT UserId, Username FROM Users WHERE Email = ? AND Password = ?'
                     cursor.execute(request_query_2, (data['email'], hashed_password))
 
                     nom = cursor.fetchone()
 
-                    session['logged_in'] = True
+                    if nom:
 
-                    # Validate CSRF token
-                    client_csrf_token = session['csrf_token'] = generate_csrf()
+                        session['logged_in'] = True
 
-                    # Validate CSRF token (using Flask's built-in support)
-                    if 'csrf_token' not in session or client_csrf_token != session['csrf_token']:
+                        # Validate CSRF token
+                        client_csrf_token = session['csrf_token'] = generate_csrf()
+
+                        # Validate CSRF token (using Flask's built-in support)
+                        if 'csrf_token' not in session or client_csrf_token != session['csrf_token']:
+                            return {
+                                "message": "CSRF token validation failed"
+                            }, 400
+
+                        token = jwt.encode({
+                            'user': nom[1],
+                            'expiration': str(datetime.datetime.utcnow() + datetime.timedelta(seconds=120))
+                        }, app.config['SECRET_KEY'])
+
+                        request_update = "UPDATE Users SET LastConnexion = ?, LastIp = ? WHERE UserId = ?"
+                        user_data = (datetime.datetime.utcnow(), request.remote_addr, nom[0])
+                        cursor.execute(request_update, user_data)
+
+                        return jsonify({
+                            "message": "Login successful",
+                            "token": token,
+                            'CSRFToken': client_csrf_token,
+                        })
+
+                    else:
                         return {
-                            "message": "CSRF token validation failed"
-                        }, 400
-
-                    token = jwt.encode({
-                        'user': nom[0],
-                        'expiration': str(datetime.datetime.utcnow() + datetime.timedelta(seconds=120))
-                    }, app.config['SECRET_KEY'])
-
-                    return jsonify({
-                        "message": "Login successful",
-                        "token": token,
-                        'CSRFToken': client_csrf_token,
-                    })
+                            "message": "User not found"
+                        }, 404
 
                 else:
                     return {
