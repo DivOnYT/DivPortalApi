@@ -3,8 +3,11 @@ from flask_restful import Resource, Api
 from werkzeug.local import Local
 from flask_cors import CORS
 from decouple import config
+from flask_limiter import Limiter
+from flask_limiter.util import get_remote_address
 from flask_wtf.csrf import CSRFProtect, generate_csrf, validate_csrf
 import sqlite3, datetime, hashlib, wraps, jwt
+
 
 app = Flask(__name__)
 app.config['SECRET_KEY'] = config('SECRET_KEY', default='0dc005d0b80a4522a1d2ae5747ed91ee')
@@ -19,6 +22,14 @@ CORS(app, resources={r"/*": {"origins": "http://localhost:3000"}})
 # Dossier de stockage des fichiers téléchargés
 UPLOAD_FOLDER = './uploads'
 app.config['PROPAGATE_EXCEPTIONS'] = True
+
+
+limiter = Limiter(
+    get_remote_address,
+    app=app,
+    default_limits=["200 per day", "50 per hour"],
+    storage_uri="memory://",
+)
 
 db = Local()
 
@@ -53,6 +64,11 @@ def close_db(e=None):
     db = getattr(g, 'sqlite_db', None)
     if db is not None:
         db.close()
+
+@limiter.request_filter
+def rate_limit_exceeded():
+    return jsonify({"error": "Rate limit exceeded"}), 429
+
 
 class RegisterResource(Resource):
     @csrf.exempt
@@ -132,6 +148,7 @@ class RegisterResource(Resource):
 
 class LoginResource(Resource):
     @csrf.exempt
+    @limiter.limit("1 per 1 minute")
     def post(self):
         data = request.get_json()
 
@@ -174,7 +191,11 @@ class LoginResource(Resource):
 
                         request_update = "UPDATE Users SET LastConnexion = ?, LastIp = ? WHERE UserId = ?"
                         user_data = (datetime.datetime.utcnow(), request.remote_addr, nom[0])
+                        print(user_data)
                         cursor.execute(request_update, user_data)
+                        db.commit()
+
+                        print(f"[LOGIN] - {nom[1]} connected {user[0]}")
 
                         return jsonify({
                             "message": "Login successful",
