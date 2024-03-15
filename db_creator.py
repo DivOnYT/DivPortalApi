@@ -47,6 +47,7 @@ CREATE TABLE IF NOT EXISTS Software (
     Version VARCHAR(20),
     Description TEXT(2500),
     Price FLOAT,
+    IdSoftwareStripe VARCHAR(50),
     IdUser INTEGER REFERENCES Users(UserId)
 );
 '''
