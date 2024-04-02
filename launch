@@ -1,2 +1,2 @@
 ./env/Scripts/Activate
-flask run --host=192.168.179.5 --port=5000
+flask run --host=127.0.0.1 --port=5000
