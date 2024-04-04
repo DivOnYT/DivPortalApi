@@ -27,12 +27,14 @@ create_software_table_query = '''
 CREATE TABLE IF NOT EXISTS Software (
     IdSoftware INTEGER PRIMARY KEY AUTOINCREMENT,
     SoftwarePath TEXT,
-    Rating INTEGER,
+    ImagesPath TEXT,
+    ImageCard TEXT,
     Logo TEXT,
     Name VARCHAR(50),
     Version VARCHAR(20),
     Description TEXT(2500),
     Price FLOAT,
+    IdCategory INTEGER REFERENCES Category(id),
     IdSoftwareStripe VARCHAR(50),
     IdUser INTEGER REFERENCES Users(id)
 );
@@ -73,6 +75,17 @@ CREATE TABLE IF NOT EXISTS Rating (
     idUser INTEGER REFERENCES Users(id),
     Comment TEXT(250),
     Rating INTEGER
+);
+'''
+
+cursor.execute(create_rating_table_query)
+db.commit()
+
+# Création de la table Category
+create_rating_table_query = '''
+CREATE TABLE IF NOT EXISTS Category (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    Name TEXT
 );
 '''
 

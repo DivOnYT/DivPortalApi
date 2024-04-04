@@ -18,6 +18,14 @@ cursor.execute(insert_user_data, user_data)
 # Commit des changements dans la base de données
 db.commit()
 
+insert_category = '''
+INSERT INTO Category (Name) VALUES (?)
+'''
+cursor.execute(insert_category, ("Recommended For you",))
+
+# Commit des changements dans la base de données
+db.commit()
+
 # Fermeture du curseur et de la connexion à la base de données
 cursor.close()
 db.close()

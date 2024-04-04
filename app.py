@@ -37,7 +37,7 @@ db = Local()
 @app.after_request
 def add_security_headers(response):
     # Adjust the following line based on your needs
-    response.headers['Content-Security-Policy'] = "default-src 'self' http://192.168.179.5:5000"
+    response.headers['Content-Security-Policy'] = "default-src 'self' http://127.0.0.1:5000"
     return response
 
 
@@ -46,12 +46,14 @@ def token_required(func):
     def decorated(*args, **kwargs):
         token = request.args.get('token')
         if not token:
-            return jsonify({'Alert!': "Token is missing !"})
+            return jsonify({'Alert!': "Token is missing !"}), 401  # Return a response here
         try:
             payload = jwt.decode(token, app.config['SECRET_KEY'])
-        except:
-            return jsonify({"Alert!": 'Invalid Token'})
-
+        except jwt.ExpiredSignatureError:
+            return jsonify({"Alert!": 'Expired Token'}), 401  # Handle expired token
+        except jwt.InvalidTokenError:
+            return jsonify({"Alert!": 'Invalid Token'}), 401  # Handle invalid token
+        return func(*args, **kwargs)
     return decorated
 
 def get_db():
@@ -147,8 +149,6 @@ class RegisterResource(Resource):
         }, 400
 
 class LoginResource(Resource):
-    @csrf.exempt
-    @limiter.limit("1 per 1 minute")
     def post(self):
         data = request.get_json()
 
@@ -166,7 +166,7 @@ class LoginResource(Resource):
                 hashed_password = hashlib.sha256(data['password'].encode()).hexdigest()
 
                 if hashed_password == user[1]:
-                    request_query_2 = 'SELECT UserId, Username FROM Users WHERE Email = ? AND Password = ?'
+                    request_query_2 = 'SELECT id, Username FROM Users WHERE Email = ? AND Password = ?'
                     cursor.execute(request_query_2, (data['email'], hashed_password))
 
                     nom = cursor.fetchone()
@@ -189,7 +189,7 @@ class LoginResource(Resource):
                             'expiration': str(datetime.datetime.utcnow() + datetime.timedelta(seconds=120))
                         }, app.config['SECRET_KEY'])
 
-                        request_update = "UPDATE Users SET LastConnexion = ?, LastIp = ? WHERE UserId = ?"
+                        request_update = "UPDATE Users SET LastConnexion = ?, LastIp = ? WHERE id = ?"
                         user_data = (datetime.datetime.utcnow(), request.remote_addr, nom[0])
                         print(user_data)
                         cursor.execute(request_update, user_data)
@@ -221,9 +221,42 @@ class LoginResource(Resource):
             "message": "Invalid data"
         }, 400
 
+class LoadResource(Resource):
+    def get(self):
+        db = get_db()
+        cursor = db.cursor()
+
+        cursor.execute("SELECT Software.ImageCard, Software.Name, Software.Price, Category.Name FROM Software JOIN Category ON Software.IdCategory = Category.id")
+        software_data = cursor.fetchall()
+
+        data_by_category = {}
+        for software in software_data:
+            image_card, name, price, category_name = software
+            if category_name not in data_by_category:
+                data_by_category[category_name] = []
+            data_by_category[category_name].append({
+                "imageCard": image_card,
+                "Name": name,
+                "Price": price,
+                "Stars": 5
+            })
+        data = [
+            {
+                "Category": category,
+                "cards": software_list
+            }
+            for category, software_list in data_by_category.items()
+        ]
+
+        cursor.close()
+        db.close()
+
+        return jsonify(data)
+
 
 api.add_resource(LoginResource, '/login')
 api.add_resource(RegisterResource, '/register')
+api.add_resource(LoadResource, '/load')
 
 if __name__ == '__main__':
     app.run(debug=True)
