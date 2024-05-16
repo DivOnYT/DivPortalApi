@@ -230,28 +230,67 @@ class LoadResource(Resource):
         software_data = cursor.fetchall()
 
         data_by_category = {}
+        count = 0
         for software in software_data:
             image_card, name, price, category_name = software
             if category_name not in data_by_category:
                 data_by_category[category_name] = []
             data_by_category[category_name].append({
+                "id": count,
                 "imageCard": image_card,
                 "Name": name,
                 "Price": price,
-                "Stars": 5
+                "Stars": 5,
+                "category": category_name
             })
+            count += 1
         data = [
             {
-                "Category": category,
-                "cards": software_list
+                "id": count,
+                "data": {
+                    "Category": category,
+                    "cards": software_list
+                }
             }
-            for category, software_list in data_by_category.items()
+            for count, (category, software_list) in enumerate(data_by_category.items(), start=0)
         ]
 
         cursor.close()
         db.close()
 
         return jsonify(data)
+    def post(self):
+        data = request.get_json()
+        print(data)
+        if isinstance(data, int):
+            db = get_db()
+            cursor = db.cursor()
+            request_ex = "SELECT * FROM Software WHERE IdSoftware = ?"
+            cursor.execute(request_ex, (data+1,))
+
+            software = cursor.fetchone()
+
+            cursor.close()
+            db.close()
+            print(f"[SOFTWARE] - Software {software[5]} : {software[0]} Loaded ...")
+
+            print(software)
+            if software:
+                data = {
+                    "id": software[0],
+                    "images" : {
+
+                    },
+                    "logo": software[4],
+                    "name": software[5],
+                    "description": software[7],
+                    "price" : software[8],
+                }
+                return jsonify(software)
+            else:
+                return {"error": "Software not found."}, 404
+        else:
+            return {"error": "Invalid request body."}, 400
 
 
 api.add_resource(LoginResource, '/login')
