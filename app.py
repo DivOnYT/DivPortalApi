@@ -6,7 +6,7 @@ from decouple import config
 from flask_limiter import Limiter
 from flask_limiter.util import get_remote_address
 from flask_wtf.csrf import CSRFProtect, generate_csrf, validate_csrf
-import sqlite3, datetime, hashlib, wraps, jwt
+import sqlite3, datetime, hashlib, wraps, jwt, base64, os
 
 
 app = Flask(__name__)
@@ -66,6 +66,11 @@ def close_db(e=None):
     db = getattr(g, 'sqlite_db', None)
     if db is not None:
         db.close()
+
+def read_image(image_path: str) -> str:
+    with open(image_path, 'rb') as f:
+        image_base64 = base64.b64encode(f.read()).decode('utf-8')
+    return image_base64
 
 @limiter.request_filter
 def rate_limit_exceeded():
@@ -265,7 +270,7 @@ class LoadResource(Resource):
         if isinstance(data, int):
             db = get_db()
             cursor = db.cursor()
-            request_ex = "SELECT * FROM Software WHERE IdSoftware = ?"
+            request_ex = "SELECT s.IdSoftware, s.ImagesPath, s.Logo, s.Name, s. Description, s.Price, IFNULL(AVG(ds.Rating), 0) AS AverageRating, COUNT(ds.Rating) AS NumberOfRatings FROM Software AS s LEFT JOIN DownloadedSoftwares ds ON s.IdSoftware = ds.idDownloaded WHERE IdSoftware = ?"
             cursor.execute(request_ex, (data+1,))
 
             software = cursor.fetchone()
@@ -275,18 +280,27 @@ class LoadResource(Resource):
             print(f"[SOFTWARE] - Software {software[5]} : {software[0]} Loaded ...")
 
             print(software)
+
+            image_folder = software[1]
+            images = [f for f in os.listdir(image_folder) if os.path.isfile(os.path.join(image_folder, f))]
+            image_paths = [os.path.join(image_folder, img) for img in images]
+
+            images_base64 = []
+            for img_path in image_paths:
+                images_base64.append(read_image(img_path))
+
             if software:
                 data = {
                     "id": software[0],
-                    "images" : {
-
-                    },
-                    "logo": software[4],
-                    "name": software[5],
-                    "description": software[7],
-                    "price" : software[8],
+                    "images" : images_base64,
+                    "logo": read_image(software[2]),
+                    "name": software[3],
+                    "description": software[4],
+                    "price" : software[5],
+                    "moyenne": software[6],
+                    "total" : software[7]
                 }
-                return jsonify(software)
+                return jsonify(data)
             else:
                 return {"error": "Software not found."}, 404
         else:
