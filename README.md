@@ -24,6 +24,7 @@ Nous utilisons SQLite pour le stockage relationnel et renvoyons les données au 
 - [Points à renforcer](#points-à-renforcer)
 - [Déploiement](#déploiement)
 - [Dépannage](#dépannage)
+- [Licence](#licence)
 
 ## Fonctionnalités
 
@@ -633,3 +634,9 @@ Nous vérifions que le frontend utilise `http://localhost:3000` ou ajoutons son 
 ### Erreur Stripe
 
 Nous vérifions que `STRIPE_SECRET_KEY` est valide, accessible à l'application et correspond au bon environnement Stripe.
+
+## Licence
+
+Nous distribuons DivPortal API sous la licence **PolyForm Noncommercial License 1.0.0**. Le texte complet est disponible dans [`LICENSE`](LICENSE).
+
+L'utilisation est autorisée pour les usages non commerciaux et personnels. Toute utilisation commerciale nécessite une autorisation distincte du titulaire du droit d'auteur.
